@@ -19,6 +19,9 @@ export interface SubmissionData {
   entities: any[];
   jsonOutput?: any;
   finalReport?: string;
+  summary?: string;
+  guidance?: string;
+  sampleReport?: string;
 }
 
 export interface PainterStyle {

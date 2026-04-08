@@ -7,7 +7,7 @@ import {
   RotateCcw, Github, ExternalLink, Info
 } from 'lucide-react';
 import { cn } from './lib/utils';
-import { PAINTER_STYLES, MODELS } from './constants';
+import { PAINTER_STYLES, MODELS, DEFAULT_REPORT_TEMPLATE, REVIEW_REPORT_SKILL } from './constants';
 import { Language, PainterStyle, GrowthStage, AgentState, SubmissionData } from './types';
 import { Jackslot } from './components/Jackslot';
 import { GrowthIndicator } from './components/GrowthIndicator';
@@ -35,6 +35,9 @@ export default function App() {
     projectName: 'Neurophet SCALE PET',
     deviceDescription: 'Neurophet SCALE PET is a software as a medical device (SaMD) that provides quantitative analysis of PET/MRI brain images for Alzheimer\'s disease assessment.',
     entities: [],
+    summary: '',
+    guidance: '',
+    sampleReport: DEFAULT_REPORT_TEMPLATE,
   });
 
   const [agents, setAgents] = useState<AgentState[]>([
@@ -69,6 +72,14 @@ export default function App() {
       output: '',
       model: 'gemini-3.1-pro-preview',
       prompt: 'Read the JSON from Agent 3. Apply the 510k-review-report-generator skill. Produce a formal review report. Focus on the \'Reviewer’s Risk Assessment\' and the probability of an \'Additional Information\' (AI) request from the FDA. Final report must be 3,000~4,000 words in [Selected Language].'
+    },
+    {
+      id: 4,
+      name: 'Comprehensive Review Report Generator',
+      status: 'idle',
+      output: '',
+      model: 'gemini-3.1-pro-preview',
+      prompt: `Apply the following skill: ${REVIEW_REPORT_SKILL}\n\nUsing the provided 510(k) Summary, Review Guidance, and Sample Report Template, create a comprehensive review report in [Selected Language]. The report should be 3000~4000 words and end with 20 comprehensive follow-up questions.`
     }
   ]);
 
@@ -90,7 +101,27 @@ export default function App() {
     addLog(`Starting ${agent.name}...`, 'info');
 
     try {
-      const context = index === 0 ? submission.deviceDescription : agents[index - 1].output;
+      let context = "";
+      if (index === 0) {
+        context = submission.deviceDescription;
+      } else if (index === 4) {
+        context = `
+510(k) Summary:
+${submission.summary || "No summary provided."}
+
+Review Guidance:
+${submission.guidance || "No guidance provided."}
+
+Sample Report Template:
+${submission.sampleReport || "Using default template."}
+
+JSON Data (if available):
+${JSON.stringify(submission.jsonOutput || {}, null, 2)}
+        `;
+      } else {
+        context = agents[index - 1].output;
+      }
+      
       const systemPrompt = agent.prompt.replace('[Selected Language]', lang === 'en' ? 'English' : 'Traditional Chinese');
       
       let currentOutput = "";
@@ -298,8 +329,48 @@ export default function App() {
                     value={submission.deviceDescription}
                     onChange={(e) => setSubmission(prev => ({ ...prev, deviceDescription: e.target.value }))}
                     placeholder="Enter device description, 510(k) summary, or guidance titles..."
-                    className="w-full h-40 bg-black/20 border border-white/10 rounded-2xl p-4 text-sm leading-relaxed outline-none focus:border-blue-500 resize-none"
+                    className="w-full h-40 bg-black/20 border-white/10 rounded-2xl p-4 text-sm leading-relaxed outline-none focus:border-blue-500 resize-none"
                   />
+                </div>
+              )}
+
+              {currentAgent === 4 && (
+                <div className="space-y-4">
+                  <div className="space-y-2">
+                    <label className="text-[10px] font-bold uppercase tracking-widest opacity-50">510(k) Summary (txt, markdown)</label>
+                    <textarea 
+                      value={submission.summary}
+                      onChange={(e) => setSubmission(prev => ({ ...prev, summary: e.target.value }))}
+                      placeholder="Paste 510(k) summary here..."
+                      className="w-full h-32 bg-black/20 border-white/10 rounded-2xl p-4 text-xs leading-relaxed outline-none focus:border-blue-500 resize-none"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <label className="text-[10px] font-bold uppercase tracking-widest opacity-50">510(k) Review Guidance (txt, markdown)</label>
+                    <textarea 
+                      value={submission.guidance}
+                      onChange={(e) => setSubmission(prev => ({ ...prev, guidance: e.target.value }))}
+                      placeholder="Paste review guidance here..."
+                      className="w-full h-32 bg-black/20 border-white/10 rounded-2xl p-4 text-xs leading-relaxed outline-none focus:border-blue-500 resize-none"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between">
+                      <label className="text-[10px] font-bold uppercase tracking-widest opacity-50">510(k) Sample Review Report / Template</label>
+                      <button 
+                        onClick={() => setSubmission(prev => ({ ...prev, sampleReport: DEFAULT_REPORT_TEMPLATE }))}
+                        className="text-[10px] text-blue-400 hover:underline"
+                      >
+                        Use Default Template
+                      </button>
+                    </div>
+                    <textarea 
+                      value={submission.sampleReport}
+                      onChange={(e) => setSubmission(prev => ({ ...prev, sampleReport: e.target.value }))}
+                      placeholder="Paste sample report or template here..."
+                      className="w-full h-32 bg-black/20 border-white/10 rounded-2xl p-4 text-xs leading-relaxed outline-none focus:border-blue-500 resize-none"
+                    />
+                  </div>
                 </div>
               )}
 
